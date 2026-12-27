@@ -15,16 +15,19 @@ const RULER_W = 46;
 
 export interface Geo {
   W: number; H: number; plotW: number; spacing: number; min: number; max: number;
-  y: (p: number) => number; x: (slot: number) => number;
+  y: (p: number) => number; x: (slot: number) => number; win: number;
 }
 
-export function makeGeo(rt: Runtime, width: number, height: number): Geo {
+/** Premier index affiché ; négatif = bougies décoratives. */
+export const viewStart = (rt: Runtime, total: number) => Math.max(-(rt.prelude?.length ?? 0), total - SESSION.VIEW_SIZE);
+
+export function makeGeo(rt: Runtime, width: number, height: number, win: number = WIN): Geo {
   const plotW = width - RULER_W;
-  const spacing = plotW / WIN;
+  const spacing = plotW / win;
   const min = rt.priceMin;
   const max = rt.priceMax;
   return {
-    W: width, H: height, plotW, spacing, min, max,
+    W: width, H: height, plotW, spacing, min, max, win,
     y: (p) => SCALE_H + height - ((p - min) / (max - min)) * height,
     x: (slot) => slot * spacing + spacing / 2,
   };
@@ -103,19 +106,19 @@ const Overlays = memo(function Overlays({ g, rt, startIdx, opts, hideAnswer, zon
       {cfg.mode === 'timewindow' && cfg.windowRange && (() => {
         const [ws, we] = cfg.windowRange;
         const a = Math.max(0, ws - startIdx);
-        const b = Math.min(WIN, we - startIdx + 1);
-        if (b <= 0 || a >= WIN) return null;
+        const b = Math.min(g.win, we - startIdx + 1);
+        if (b <= 0 || a >= g.win) return null;
         return <Rect x={a * g.spacing} y={SCALE_H} width={(b - a) * g.spacing} height={g.H} fill={cfg.timewindowType === 'avoid' ? COLORS.bear : COLORS.gold} opacity={0.13} />;
       })()}
       {cfg.mode === 'trendzone' && !hideAnswer && formed && (
         <Polyline
-          points={Array.from({ length: WIN }, (_, i) => `${g.x(i)},${g.y(trendBandAt(rt, startIdx + i, opts).mid)}`).join(' ')}
+          points={Array.from({ length: g.win }, (_, i) => `${g.x(i)},${g.y(trendBandAt(rt, startIdx + i, opts).mid)}`).join(' ')}
           fill="none" stroke={COLORS.blue} strokeWidth={1.5} strokeDasharray="4,3"
         />
       )}
       {cfg.mode === 'trendzone' && playerAnchors && (
         <Polyline
-          points={Array.from({ length: WIN }, (_, i) => {
+          points={Array.from({ length: g.win }, (_, i) => {
             const [a, b] = playerAnchors;
             const p = a.price + ((b.price - a.price) / (b.idx - a.idx)) * (startIdx + i - a.idx);
             return `${g.x(i)},${g.y(p)}`;
@@ -191,7 +194,7 @@ const Candles = memo(function Candles({ g, rt, startIdx, endIdx, patternLabel }:
   const bw = bodyW(g);
   const items = [];
   for (let idx = startIdx; idx < endIdx; idx++) {
-    const c = rt.candles[idx];
+    const c = idx < 0 ? rt.prelude![rt.prelude!.length + idx] : rt.candles[idx];
     const slot = idx - startIdx;
     const cx = g.x(slot);
     const up = c.close >= c.open;
@@ -221,7 +224,7 @@ interface FormingProps { g: Geo; rt: Runtime; state: SessionState; startIdx: num
 function Forming({ g, rt, state, startIdx, locked, label, position, buyLabel, sellLabel }: FormingProps) {
   const f = formingCandle(rt, state);
   const price = currentPrice(rt, state);
-  const slot = Math.min(WIN - 1, state.closed - startIdx);
+  const slot = Math.min(g.win - 1, state.closed - startIdx);
   const cx = g.x(slot);
   const up = f ? f.close >= f.open : true;
   const color = up ? COLORS.bull : COLORS.bear;
@@ -230,7 +233,7 @@ function Forming({ g, rt, state, startIdx, locked, label, position, buyLabel, se
   const bw = bodyW(g);
   const pos = position;
   const ey = pos ? g.y(pos.entryPrice) : 0;
-  const ex = pos ? g.x(Math.max(0, Math.min(WIN - 1, pos.entryClosed - startIdx))) : 0;
+  const ex = pos ? g.x(Math.max(0, Math.min(g.win - 1, pos.entryClosed - startIdx))) : 0;
   const profit = pos ? (pos.type === 'buy' ? price >= pos.entryPrice : price <= pos.entryPrice) : true;
   const sideColor = pos?.type === 'buy' ? COLORS.bull : COLORS.bear;
   const entryText = pos ? `${pos.type === 'buy' ? buyLabel : sellLabel} ${pos.entryPrice.toFixed(2)}` : '';
@@ -282,10 +285,10 @@ export interface ChartProps {
 /** Graphique en couches : les bougies terminées ne sont redessinées qu'à chaque clôture, pas à chaque tick. */
 export function Chart(p: ChartProps) {
   const { rt, state, width, height = 220, preview = false } = p;
-  const g = useMemo(() => makeGeo(rt, width, height), [rt, width, height]);
+  const g = useMemo(() => makeGeo(rt, width, height, preview ? WIN : SESSION.VIEW_SIZE), [rt, width, height, preview]);
   const closed = state.closed;
   const total = preview ? rt.cutCount : closed + (closed < rt.n ? 1 : 0);
-  const startIdx = preview ? 0 : Math.max(0, total - WIN);
+  const startIdx = preview ? 0 : viewStart(rt, total);
   const endIdx = preview ? rt.cutCount : closed;
 
   return (
@@ -293,8 +296,8 @@ export function Chart(p: ChartProps) {
       <Gradients />
       <Rect x={0} y={0} width={width} height={SCALE_H + height} fill="url(#bgGrad)" />
       <Watermark g={g} />
-      {Array.from({ length: Math.min(WIN, Math.max(0, total - startIdx)) }, (_, i) =>
-        i % 3 === 0 ? <SvgText key={i} x={g.x(i)} y={11} fill={COLORS.dim} fontSize={9} opacity={0.8} textAnchor="middle">{startIdx + i + 1}</SvgText> : null,
+      {Array.from({ length: Math.min(g.win, Math.max(0, total - startIdx)) }, (_, i) =>
+        i % 6 === 0 ? <SvgText key={i} x={g.x(i)} y={11} fill={COLORS.dim} fontSize={9} opacity={0.8} textAnchor="middle">{startIdx + i + 1 + (rt.prelude?.length ?? 0)}</SvgText> : null,
       )}
       <Grid g={g} />
       <Overlays g={g} rt={rt} startIdx={startIdx} opts={p.opts} hideAnswer={!!p.hideAnswer} zoneLabel={p.zoneLabel} formed={!!p.preview || !!p.hideAnswer || state.closed >= rt.zoneFrom} playerZone={p.playerZone} playerAnchors={p.playerAnchors} point1={p.point1} />
@@ -311,8 +314,8 @@ const PANEL_H = 70;
 const VOL_H = 50;
 
 export const IndicatorPanel = memo(function IndicatorPanel({ rt, closed, width }: { rt: Runtime; closed: number; width: number }) {
-  const g = makeGeo(rt, width, 0);
-  const startIdx = Math.max(0, closed + (closed < rt.n ? 1 : 0) - WIN);
+  const g = makeGeo(rt, width, 0, SESSION.VIEW_SIZE);
+  const startIdx = viewStart(rt, closed + (closed < rt.n ? 1 : 0));
   const cfg = rt.cfg;
   if (cfg.mode !== 'indicator') return null;
   const yPct = (v: number) => PANEL_H * (1 - v / 100);
@@ -323,7 +326,7 @@ export const IndicatorPanel = memo(function IndicatorPanel({ rt, closed, width }
   };
   if (cfg.indicator === 'macd') {
     const all: number[] = [];
-    for (let i = startIdx; i < closed; i++) { const a = rt.series.a?.[i]; const b = rt.series.b?.[i]; if (a != null) all.push(a); if (b != null) all.push(b); }
+    for (let i = Math.max(0, startIdx); i < closed; i++) { const a = rt.series.a?.[i]; const b = rt.series.b?.[i]; if (a != null) all.push(a); if (b != null) all.push(b); }
     const maxAbs = Math.max(0.6, ...all.map(Math.abs));
     const yFor = (v: number) => PANEL_H / 2 - (v / maxAbs) * (PANEL_H / 2 - 6);
     return (
@@ -353,15 +356,15 @@ export const IndicatorPanel = memo(function IndicatorPanel({ rt, closed, width }
 });
 
 export const VolumePanel = memo(function VolumePanel({ rt, closed, width }: { rt: Runtime; closed: number; width: number }) {
-  const g = makeGeo(rt, width, 0);
-  const startIdx = Math.max(0, closed + (closed < rt.n ? 1 : 0) - WIN);
-  const vis = rt.candles.slice(startIdx, closed);
+  const g = makeGeo(rt, width, 0, SESSION.VIEW_SIZE);
+  const startIdx = viewStart(rt, closed + (closed < rt.n ? 1 : 0));
+  const vis = rt.candles.slice(Math.max(0, startIdx), closed);
   const maxVol = Math.max(1, ...vis.map((c) => c.vol ?? 0));
   return (
     <Svg width={width} height={VOL_H} style={{ backgroundColor: COLORS.panel }}>
       {vis.map((c, i) => {
         const h = ((c.vol ?? 0) / maxVol) * (VOL_H - 12);
-        return <Rect key={i} x={g.x(i) - g.spacing * 0.2} y={VOL_H - 6 - h} width={g.spacing * 0.4} height={h} fill={c.pattern ? COLORS.gold : COLORS.blue} opacity={0.8} />;
+        return <Rect key={i} x={g.x(i - Math.min(0, startIdx)) - g.spacing * 0.2} y={VOL_H - 6 - h} width={g.spacing * 0.4} height={h} fill={c.pattern ? COLORS.gold : COLORS.blue} opacity={0.8} />;
       })}
       <SvgText x={4} y={12} fill={COLORS.dim} fontSize={9}>VOL</SvgText>
     </Svg>

@@ -25,6 +25,8 @@ export const SESSION = {
   /** 60 ticks × 150 ms = 9 s par bougie à vitesse ×1. */
   TICK_MS: 150,
   WINDOW_SIZE: 12,
+  /** Bougies visibles pendant la partie. */
+  VIEW_SIZE: 30,
   ZONE_TOL: 0.3,
 } as const;
 
