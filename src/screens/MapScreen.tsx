@@ -57,7 +57,7 @@ const Node = memo(function Node({ lvl, status, stars, rec, align, onPress, onLoc
 });
 
 export default function MapScreen() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
   const game = useGame();
   const [sheet, setSheet] = useState<LevelDef | null>(null);
@@ -99,6 +99,7 @@ export default function MapScreen() {
       <HudBar onPress={() => router.push('/profile')} />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
         <DailyCard />
+        <Btn variant="ghost" label={`🎭 ${lang === 'en' ? 'Hidden market' : lang === 'es' ? 'Mercado oculto' : 'Marché caché'}`} onPress={() => router.push('/mystery' as never)} />
         {game.choice === 'debutant' && !game.lessonDone && (
           <Pressable accessibilityRole="button" onPress={() => { reward.tap(); router.push('/lesson' as never); }} style={styles.lessonBanner}>
             <Text style={styles.ctaEyebrow}>🌱 {t('map_lesson_sub')}</Text>
