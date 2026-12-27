@@ -22,6 +22,7 @@ import { RECOMMENDED_START } from '../core/data/levels';
 import { Btn } from '../ui/Button';
 import { Burst } from '../ui/Burst';
 import { Chart, IndicatorPanel, VolumePanel, makeGeo } from '../ui/Chart';
+import { realRuntime } from '../core/engine/realism';
 import { HudBar } from '../ui/HudBar';
 import { ResultOverlay } from '../ui/ResultOverlay';
 import { Screen, TopBar } from '../ui/Screen';
@@ -62,7 +63,7 @@ function PlayInner({ level, daily }: { level: LevelDef; daily?: DailyPlay }) {
   const { width } = useWindowDimensions();
   const chartW = Math.min(width - 24, 520);
 
-  const rt = useMemo(() => (daily ? compile(daily.id, daily.cfg) : compile(level.strategyId!, SCENARIOS[level.strategyId!])), [level.strategyId, daily]);
+  const rt = useMemo(() => (daily ? compile(daily.id, daily.cfg) : realRuntime(level.strategyId!, SCENARIOS[level.strategyId!])), [level.strategyId, daily]);
   const reducer = useMemo(() => makeReducer(rt), [rt]);
   const [s, dispatch] = useReducer(reducer, rt.lead, initSession);
 
@@ -76,8 +77,8 @@ function PlayInner({ level, daily }: { level: LevelDef; daily?: DailyPlay }) {
   const sniperFirst = !daily && rt.sniperEligible && (passesBefore > 0 || isAdvanced);
   /** Le tutoriel d'interface ne s'adresse qu'au débutant ; les autres ne le voient pas. */
   const [phase, setPhase] = useState<Phase>(() => (daily ? 'briefing' : isBeginner && !game.seenTour ? 'tour' : sniperFirst ? 'sniper_intro' : 'play'));
-  /** Débutant : vitesse ×0,5 tant qu'il n'a pas validé le niveau (il peut l'accélérer ; on mesure s'il le fait). */
-  const [speed, setSpeed] = useState<Speed>(isBeginner && passesBefore === 0 ? 0.5 : 1);
+  /** Vitesse ×1 pour tous (le joueur peut la changer ; on le mesure). */
+  const [speed, setSpeed] = useState<Speed>(1);
   const [sniper, setSniper] = useState<Sniper | null>(null);
   const [drawZone, setDrawZone] = useState<Zone | null>(null);
   const [drawAnchors, setDrawAnchors] = useState<[Anchor, Anchor] | null>(null);

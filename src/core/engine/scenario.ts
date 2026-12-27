@@ -45,6 +45,8 @@ export interface Runtime {
   cutCount: number;
   /** Bougies d'historique déjà dessinées à l'ouverture (la session démarre avec closed = lead). */
   lead: number;
+  /** Historique décoratif (voir realism.ts). */
+  prelude?: Candle[];
   /** Nombre de bougies fermées à partir duquel la zone / les niveaux sont visibles et valides (0 = dès le départ). */
   zoneFrom: number;
   sniperEligible: boolean;
