@@ -19,6 +19,7 @@ export type AppEvent =
   | { e: 'open'; track: Track; source: string; daily: boolean; newPlayer: boolean; retDay: number | null }
   | { e: 'daily_view'; track: Track; state: 'locked' | 'ready' | 'done' }
   | { e: 'daily_start'; track: Track }
+  | { e: 'mystery'; ok: boolean }
   | { e: 'daily_done'; track: Track; discipline: number }
   | { e: 'daily_quit'; track: Track; trades: number }
   | { e: 'daily_share'; track: Track }
@@ -98,6 +99,9 @@ export function mapNumbers<T>(c: Counts, fn: (n: number) => T): Record<string, u
 export function countsFor(ev: AppEvent): Counts {
   const c: Counts = {};
   switch (ev.e) {
+    case 'mystery':
+      bump(c, ['c', 'mystery', ev.ok ? 'ok' : 'ko']);
+      break;
     case 'open':
       bump(c, ['c', 'open', ev.track]);
       if (ev.newPlayer) bump(c, ['cohort', 'n']);
