@@ -56,7 +56,7 @@ export default function OnboardingScreen() {
     else setIndex(index + 1);
   };
 
-  const beginner = () => { chooseBeginner(); router.replace(game.lessonDone ? '/map' : '/lesson'); };
+  const beginner = () => { chooseBeginner(); router.replace('/mystery' as never); };
   const confirmPlacement = () => {
     choosePlacement({ choice: placed, correct: correctIds.length, total: PLACEMENT_TOTAL });
     router.replace(placed === 'debutant' && !game.lessonDone ? '/lesson' : '/map');

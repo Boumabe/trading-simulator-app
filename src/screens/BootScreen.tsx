@@ -21,7 +21,7 @@ export default function BootScreen() {
     return () => clearTimeout(id);
   }, [v]);
 
-  if (ready && minDone) return <Redirect href={choice ? '/map' : '/onboarding'} />;
+  if (ready && minDone) return <Redirect href={choice ? '/map' : '/tuto'} />;
 
   return (
     <Pressable style={styles.root} onPress={() => setMinDone(true)} accessibilityRole="button" accessibilityLabel="SIMTRA">

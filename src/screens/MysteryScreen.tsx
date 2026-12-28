@@ -21,7 +21,7 @@ export default function MysteryScreen() {
   const { lang } = useI18n();
   const tx = TX[lang];
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [stats, setStats] = useState<typeof START | null>(null);
   const [round, setRound] = useState<{ m: Mystery; shown: number; phase: 'feed' | 'ask' | 'reveal' | 'end'; choice?: Choice; result: string } | null>(null);
   const [lev, setLev] = useState(1);
@@ -87,7 +87,7 @@ export default function MysteryScreen() {
 
   if (!stats || !round) return <Screen>{null}</Screen>;
 
-  const w = width - 24, h = 280;
+  const w = width - 24, h = Math.max(220, Math.min(380, height * 0.4));
   const bars = round.m.bars.slice(0, round.shown);
   const min = Math.min(LO - 2, ...bars.map((b) => b[2])), max = Math.max(HI + 2, ...bars.map((b) => b[1]));
   const y = (p: number) => h - ((p - min) / (max - min)) * h;
@@ -118,7 +118,7 @@ export default function MysteryScreen() {
           })}
         </Svg>
         <Animated.View style={[styles.timer, { width: time.interpolate({ inputRange: [0, 1], outputRange: [0, w] }), opacity: round.phase === 'ask' && !guided ? 1 : 0 }]} />
-        <Text style={styles.msg}>{msg}</Text>
+        <Text style={[styles.msg, guided && styles.coach]}>{msg}</Text>
         {!guided && round.phase !== 'end' && (
           <View>
             <Text style={styles.small}>{tx.lev} x{lev} : {tx.lose} {Math.round(1000 / lev) / 10} %.</Text>
@@ -176,6 +176,7 @@ const styles = StyleSheet.create({
   text: { color: '#F1EFFA', fontSize: 14 },
   small: { color: '#8A8FB0', fontSize: 13, marginBottom: 6 },
   msg: { color: '#F1EFFA', fontSize: 15, minHeight: 66 },
+  coach: { fontSize: 20, lineHeight: 28, fontWeight: '700', padding: 16, borderRadius: 16, borderWidth: 2, borderColor: '#F5C451', backgroundColor: '#1C2250' },
   timer: { height: 5, borderRadius: 3, backgroundColor: '#F5C451' },
   slider: { height: 28, borderRadius: 14, backgroundColor: '#1C2250', overflow: 'hidden' },
   fill: { height: '100%' },
