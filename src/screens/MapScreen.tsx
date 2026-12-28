@@ -13,6 +13,9 @@ import { DailyChest } from '../ui/DailyChest';
 import { HudBar } from '../ui/HudBar';
 import { DailyCard } from '../ui/DailyCard';
 import { Screen } from '../ui/Screen';
+import { FocusStart } from '../ui/FocusStart';
+import { useReveal } from '../core/store/reveal';
+import { step } from '../core/services/steps';
 import { usePulse, useShake } from '../ui/anim';
 import { COLORS, FILL, RADIUS } from '../ui/theme';
 
@@ -60,6 +63,7 @@ export default function MapScreen() {
   const { t, lang } = useI18n();
   const router = useRouter();
   const game = useGame();
+  const reveal = useReveal();
   const [sheet, setSheet] = useState<LevelDef | null>(null);
   const [chest, setChest] = useState(false);
   const [hint, setHint] = useState(false);
@@ -69,11 +73,15 @@ export default function MapScreen() {
   const recommended = RECOMMENDED_START[game.choice ?? 'debutant'];
 
   useEffect(() => {
-    if (game.ready && game.choice && !chestShown.current && dailyAvailable(game, Date.now())) {
+    if (game.ready && game.choice && !reveal.focus && !chestShown.current && dailyAvailable(game, Date.now())) {
       chestShown.current = true;
       setChest(true);
     }
   }, [game]);
+
+  useEffect(() => {
+    if (game.ready && game.choice === 'debutant' && !reveal.focus) void step('unlocked');
+  }, [game.ready, game.choice, reveal.focus]);
 
   useEffect(() => {
     if (!hint) return;
@@ -91,6 +99,8 @@ export default function MapScreen() {
   const bookId = sheet ? sheet.strategyId ?? sheet.quizId : undefined;
   const inBook = !!bookId && STRATEGIES.some((b) => b.id === bookId);
 
+  if (game.ready && reveal.focus) return <FocusStart />;
+
   const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
   let row = 0;
 
@@ -99,7 +109,7 @@ export default function MapScreen() {
       <HudBar onPress={() => router.push('/profile')} />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
         <DailyCard />
-        <Btn variant="ghost" label={`🎭 ${lang === 'en' ? 'Hidden market' : lang === 'es' ? 'Mercado oculto' : 'Marché caché'}`} onPress={() => router.push('/mystery' as never)} />
+        <Btn variant="ghost" label={`🎭 ${lang === 'en' ? 'Hidden market' : lang === 'es' ? 'Mercado oculto' : 'Marché caché'}`} onPress={() => router.push('/mystery' as never)} style={{ marginBottom: 14 }} />
         {game.choice === 'debutant' && !game.lessonDone && (
           <Pressable accessibilityRole="button" onPress={() => { reward.tap(); router.push('/lesson' as never); }} style={styles.lessonBanner}>
             <Text style={styles.ctaEyebrow}>🌱 {t('map_lesson_sub')}</Text>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { step } from '../core/services/steps';
 import { useI18n } from '../core/i18n';
 import { Screen } from '../ui/Screen';
 
@@ -66,7 +67,7 @@ export default function TutorialScreen() {
         <Text style={styles.title}>{tx.t[page]}</Text>
         <View style={styles.art}><Art page={page} labels={tx.c} /></View>
         <Text style={styles.text}>{tx.d[page]}</Text>
-        <Pressable accessibilityRole="button" style={styles.btn} onPress={() => (page < 3 ? setPage(page + 1) : router.replace('/onboarding'))}>
+        <Pressable accessibilityRole="button" style={styles.btn} onPress={() => (page < 3 ? setPage(page + 1) : (void step('tuto_done'), router.replace('/onboarding')))}>
           <Text style={styles.btnText}>{page < 3 ? tx.next : tx.go}</Text>
         </Pressable>
       </View>

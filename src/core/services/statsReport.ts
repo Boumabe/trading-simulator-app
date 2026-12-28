@@ -141,6 +141,10 @@ export function buildReport(s: Counts): Section[] {
     const avgDisc = end > 0 ? `${Math.round(num(s, 'lv', id, 'disc') / end)} %` : '–';
     levels.push(`Niveau ${id} : ${start} lancés · ${end} finis · réussite ${pct(num(s, 'lv', id, 'pass'), end)} · abandons ${quit} · discipline moy. ${avgDisc} · avis facile/ok/dur ${easy}/${ok}/${hard}`);
   });
+  out.push({
+    title: 'Premier parcours (une fois par appareil)',
+    lines: ([['tuto_done', 'Tutoriel terminé'], ['guided_start', 'Essais commencés'], ['guided_done', 'Essais finis'], ['level1_start', 'Niveau 1 lancé'], ['unlocked', 'Première victoire']] as const).map(([k, label]) => `${label} : ${num(s, 'c', 'step', k)}`),
+  });
   out.push({ title: 'Par niveau', lines: levels.length ? levels : ['Pas encore de données.'] });
 
   const why = (s.why && typeof s.why === 'object' ? s.why : {}) as Counts;

@@ -4,7 +4,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { HI, LIVE, LO, mystery, settle, type Choice, type Mystery } from '../core/engine/mystery';
 import { useRouter } from 'expo-router';
+import { useActions } from '../core/store/game';
 import { useI18n } from '../core/i18n';
+import { step as markStep } from '../core/services/steps';
 import { track } from '../core/services/analytics';
 import { Screen } from '../ui/Screen';
 
@@ -20,6 +22,7 @@ const GUIDE: Choice[] = ['buy', 'sell', 'wait'];
 export default function MysteryScreen() {
   const { lang } = useI18n();
   const tx = TX[lang];
+  const actions = useActions();
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const [stats, setStats] = useState<typeof START | null>(null);
@@ -27,6 +30,8 @@ export default function MysteryScreen() {
   const [lev, setLev] = useState(1);
   const [passport, setPassport] = useState(false);
   const barW = useRef(1);
+  /** Le dernier essai guidé : après lui, on ramène le joueur à l'étape suivante. */
+  const firstDone = useRef<Mystery | null>(null);
   const pop = useRef(new Animated.Value(0)).current;
   const time = useRef(new Animated.Value(1)).current;
 
@@ -56,6 +61,7 @@ export default function MysteryScreen() {
     const gain = money ? `\n${money.liquidated ? tx.liq : `x${lev}`} : ${money.gain >= 0 ? '+' : ''}${money.gain} 💰` : '';
     const up = Math.floor(s.xp / 100) > Math.floor(stats.xp / 100);
     setStats(s);
+    if (guided && s.n === GUIDE.length) firstDone.current = round.m;
     void AsyncStorage.setItem(KEY, JSON.stringify(s)).catch(() => {});
     track({ e: 'mystery', ok });
     setRound({ ...round, phase: 'reveal', choice: choice === 'late' ? undefined : choice, result: `${ok ? tx.good : tx.bad}. ${why}${gain}` });
@@ -135,8 +141,8 @@ export default function MysteryScreen() {
           </View>
         )}
         {round.phase === 'end' ? (
-          <Pressable accessibilityRole="button" style={[styles.btn, { backgroundColor: '#C6F135' }]} onPress={() => next(stats.n)}>
-            <Text style={styles.btnDark}>{tx.next}</Text>
+          <Pressable accessibilityRole="button" style={[styles.btn, { backgroundColor: '#C6F135' }]} onPress={() => { if (stats.n === GUIDE.length && round.m === firstDone.current) { void markStep('guided_done'); actions.markTourSeen(); router.replace('/map'); } else next(stats.n); }}>
+            <Text style={styles.btnDark}>{round.m === firstDone.current ? tx.ok : tx.next}</Text>
           </Pressable>
         ) : (
           <View style={styles.row}>
